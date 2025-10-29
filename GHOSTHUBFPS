@@ -1,0 +1,239 @@
+loadstring([==[
+-- GHOST FPS KILLER - Full Loadstring
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local backpack = player:WaitForChild("Backpack")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0,220,0,200)
+Frame.Position = UDim2.new(0.5,-110,0,0) -- Top-center (high)
+Frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+Frame.BorderSizePixel = 0
+Frame.Active = true
+Frame.Draggable = true
+Frame.Parent = ScreenGui
+
+local Gradient = Instance.new("UIGradient")
+Gradient.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(180,0,0)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(50,0,0))
+}
+Gradient.Rotation = 45
+Gradient.Parent = Frame
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0,12)
+UICorner.Parent = Frame
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Frame
+Title.Size = UDim2.new(1,0,0,30)
+Title.Position = UDim2.new(0,0,0,0)
+Title.BackgroundTransparency = 1
+Title.Text = "GHOST FPS KILLER 👻"
+Title.TextColor3 = Color3.fromRGB(255,255,255)
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 18
+Title.TextStrokeTransparency = 0.7
+
+-- Button Factory
+local function createButton(text,posY)
+	local btn = Instance.new("TextButton")
+	btn.Parent = Frame
+	btn.Size = UDim2.new(0.85,0,0,28)
+	btn.Position = UDim2.new(0.075,0,posY,0)
+	btn.BackgroundColor3 = Color3.fromRGB(60,0,0)
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 13
+	btn.Text = text
+	local corner = Instance.new("UICorner",btn)
+	corner.CornerRadius = UDim.new(0,8)
+
+	btn.MouseEnter:Connect(function()
+		btn.BackgroundColor3 = Color3.fromRGB(150,0,0)
+	end)
+	btn.MouseLeave:Connect(function()
+		btn.BackgroundColor3 = Color3.fromRGB(60,0,0)
+	end)
+
+	return btn
+end
+
+local SpamButton = createButton("Start Spam 🗡️",0.25)
+local AntiLagButton = createButton("Anti Lag OFF ⚡",0.50)
+local DiscordButton = createButton("Copy Discord 🔗",0.75)
+
+-- Tools
+local TOOLS = {"Bat","Dark Matter Slap"}
+local INTERVAL = 0.02
+local spamming=false
+local humanoid
+
+local function ensureHumanoid()
+	local char = player.Character or player.CharacterAdded:Wait()
+	humanoid = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid")
+end
+
+local function getTool(name)
+	return player.Character:FindFirstChild(name) or backpack:FindFirstChild(name)
+end
+
+-- Multi-equip Spam
+local function spamTools()
+	while spamming do
+		ensureHumanoid()
+		if humanoid then
+			for _, toolName in ipairs(TOOLS) do
+				local tool = getTool(toolName)
+				if tool then
+					humanoid:UnequipTools()
+					if tool.Parent == backpack then
+						humanoid:EquipTool(tool)
+					end
+				end
+			end
+		end
+		task.wait(INTERVAL)
+	end
+end
+
+SpamButton.MouseButton1Click:Connect(function()
+	spamming = not spamming
+	if spamming then
+		task.spawn(spamTools)
+		SpamButton.Text = "Stop Spam 🛑"
+	else
+		spamming = false
+		SpamButton.Text = "Start Spam 🗡️"
+	end
+end)
+
+player.CharacterAdded:Connect(function()
+	humanoid=nil
+	ensureHumanoid()
+end)
+
+-- Shaders
+local antiLagEnabled=false
+local savedState={Particles={},Decals={},Guis={},Lighting={}}
+local savedSky=nil
+
+local function enableShaders()
+	savedSky = Lighting:FindFirstChildWhichIsA("Sky")
+
+	local newSky = Instance.new("Sky")
+	newSky.SkyboxBk = "rbxassetid://153289583"
+	newSky.SkyboxDn = "rbxassetid://153289584"
+	newSky.SkyboxFt = "rbxassetid://153289585"
+	newSky.SkyboxLf = "rbxassetid://153289586"
+	newSky.SkyboxRt = "rbxassetid://153289587"
+	newSky.SkyboxUp = "rbxassetid://153289588"
+	newSky.Name = "GhostSky"
+	newSky.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.25
+	bloom.Size = 24
+	bloom.Parent = Lighting
+
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.TintColor = Color3.fromRGB(255,200,200)
+	cc.Contrast = 0.1
+	cc.Saturation = 0.1
+	cc.Parent = Lighting
+
+	local sr = Instance.new("SunRaysEffect")
+	sr.Intensity = 0.1
+	sr.Parent = Lighting
+end
+
+local function disableShaders()
+	local sky = Lighting:FindFirstChild("GhostSky")
+	if sky then sky:Destroy() end
+
+	for _, effect in ipairs({"BloomEffect","ColorCorrectionEffect","SunRaysEffect"}) do
+		local e = Lighting:FindFirstChildWhichIsA(effect)
+		if e then e:Destroy() end
+	end
+
+	if savedSky then savedSky.Parent = Lighting end
+end
+
+-- Anti Lag (removes ALL accessories/hats/tools)
+local function enableAntiLag()
+	-- Remove accessories/hats/tools from all players including you
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character then
+			for _, item in ipairs(plr.Character:GetChildren()) do
+				if item:IsA("Accessory") or item:IsA("Hat") or item:IsA("Tool") then
+					item:Destroy()
+				end
+			end
+		end
+	end
+
+	-- Hide unnecessary workspace objects
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("ParticleEmitter") then
+			savedState.Particles[obj] = obj.Enabled
+			obj.Enabled = false
+		elseif (obj:IsA("Decal") or obj:IsA("Texture")) and not obj:IsDescendantOf(player:WaitForChild("PlayerGui")) then
+			savedState.Decals[obj] = obj.Transparency
+			obj.Transparency = 1
+		elseif (obj:IsA("SurfaceGui") or obj:IsA("BillboardGui")) and not obj:IsDescendantOf(player:WaitForChild("PlayerGui")) then
+			savedState.Guis[obj] = obj.Enabled
+			obj.Enabled = false
+		end
+	end
+
+	-- Lighting
+	savedState.Lighting.Brightness = Lighting.Brightness
+	savedState.Lighting.GlobalShadows = Lighting.GlobalShadows
+	Lighting.Brightness = Lighting.Brightness * 0.5
+	Lighting.GlobalShadows = false
+
+	enableShaders()
+	antiLagEnabled = true
+end
+
+local function disableAntiLag()
+	-- Restore saved states
+	for p,val in pairs(savedState.Particles) do if p and p.Parent then p.Enabled = val end end
+	for d,val in pairs(savedState.Decals) do if d and d.Parent then d.Transparency = val end end
+	for g,val in pairs(savedState.Guis) do if g and g.Parent then g.Enabled = val end end
+	if savedState.Lighting.Brightness then Lighting.Brightness = savedState.Lighting.Brightness end
+	if savedState.Lighting.GlobalShadows ~= nil then Lighting.GlobalShadows = savedState.Lighting.GlobalShadows end
+	savedState = {Particles={},Decals={},Guis={},Lighting={}}
+
+	disableShaders()
+	antiLagEnabled = false
+end
+
+AntiLagButton.MouseButton1Click:Connect(function()
+	if antiLagEnabled then
+		disableAntiLag()
+		AntiLagButton.Text="Anti Lag OFF ⚡"
+	else
+		enableAntiLag()
+		AntiLagButton.Text="Anti Lag ON ⚡"
+	end
+end)
+
+-- Discord Button
+DiscordButton.MouseButton1Click:Connect(function()
+	setclipboard("https://discord.gg/XggSnSj5")
+	DiscordButton.Text = "Copied! 🔗"
+	task.delay(2,function()
+		DiscordButton.Text = "Copy Discord 🔗"
+	end)
+end)
+]==])()
